@@ -17,7 +17,7 @@ const {
 const PAGES = [
     { script: 'template.js', file: 'template.html', options: ['Clear variables', 'Clear all'] },
     { script: 'raw-text-editor.js', file: 'raw-text-editor.html', options: ['Toggle margins', 'Clear editor'] },
-    { script: 'markdown-editor.js', file: 'markdown-editor.html', options: ['Toggle margins', 'Clear editor'] },
+    { script: 'markdown-editor.js', file: 'markdown-editor.html', options: ['Toggle margins', 'Import markdown', 'Copy text', 'Copy raw markdown', 'Clear editor'] },
     { script: 'code-editor.js', file: 'code-editor.html', options: ['Change language format', 'Toggle margins', 'Clear editor'] },
 ];
 
@@ -90,8 +90,8 @@ test('a page whose browser storage is unavailable stays usable and reports it', 
     assert.equal(status.hidden, false, 'the page reports that nothing can be persisted');
     assert.match(status.textContent, /not be persisted/);
 
-    page.type('mdInput', 'still usable');
-    assert.equal(page.element('mdInput').value, 'still usable', 'the page keeps working in view');
+    page.typeInPreview('still usable');
+    assert.equal(page.element('mdPreview').textContent, 'still usable', 'the page keeps working in view');
     assert.equal(page.element('mdPreview').innerHTML, '<p>still usable</p>');
 
     page.typeTitle('Unsaved notes');
@@ -129,7 +129,7 @@ test('conditional persistence is title-gated and the saved title is immutable', 
     const storage = sessionsModule.memoryStorage();
     const page = openMarkdownPage(storage);
 
-    page.type('mdInput', '# Draft work');
+    page.typeInPreview('# Draft work');
     assert.equal(sessionsModule.listAll(storage).length, 0, 'an untitled session is not persisted');
 
     page.typeTitle('DevToolKit');
@@ -198,20 +198,21 @@ test('versioning creates, deduplicates, and truncates snapshots on visibility ch
     page.typeTitle('Snapshot notes');
     assert.equal(storedSession(storage, 'markdown-editor').versions.length, 0, 'a title alone creates no version');
 
-    page.type('mdInput', 'v1');
+    page.typeInPreview('v1');
     page.hide();
     let session = storedSession(storage, 'markdown-editor');
     assert.equal(session.versions.length, 1, 'leaving the tab snapshots the current content');
     assert.equal(latestVersion(session).content, 'v1');
     assert.ok(Date.parse(latestVersion(session).updatedDate), 'the snapshot carries an ISO timestamp');
 
-    page.type('mdInput', 'v1');
     page.show();
     page.hide();
     assert.equal(storedSession(storage, 'markdown-editor').versions.length, 1, 'unchanged content is not duplicated');
 
     for (const content of ['v2', 'v3', 'v4']) {
-        page.type('mdInput', content);
+        page.openOptions();
+        page.selectOption(4);
+        page.typeInPreview(content);
         page.show();
         page.hide();
     }

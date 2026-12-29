@@ -138,13 +138,26 @@ the `Alt+Z`/`Option+Z` shortcut toggles it without touching the session.
 ## Markdown editor page
 
 `/markdown-editor` starts a new session; `/markdown-editor/<id>` reopens a saved
-one. It keeps the raw markdown pane and renders the preview directly in the
-page: the rendered document flows with the page content, with no boxed panel or
-separate scrollbar, and the page itself scrolls long documents. The raw editor
-and the rendered preview sit side by side at 768 px and wider and stack with the
-raw editor first below that; either pane expands to the full page width and
-restores to the split view. Its options are **Toggle margins** and
-**Clear editor**.
+one. The rendered markdown preview is the page's only editing surface: it spans
+the full workspace width, flows in the page content with no boxed panel or
+separate scrollbar, and accepts direct edits (moving the caret, changing text,
+typing spaces, and inserting new lines). The edits serialize back to a markdown
+string for the character count and browser session storage/versioning. The
+`Toggle margins` option insets the preview by 200 px on viewports 768 px and
+wider.
+
+While editing the preview, typing markdown shortcuts converts them in place:
+`# `, `## `, and `### ` at the start of a line become `h1`, `h2`, and `h3`
+headings, `>> ` becomes a blockquote, and backtick-delimited text becomes inline
+code.
+
+Its options are **Toggle margins**, **Import markdown**, **Copy text**,
+**Copy raw markdown**, and **Clear editor**. **Import markdown** opens a modal
+with a large textarea; activating **Import** replaces the editor content with
+the pasted markdown and renders it in the preview, while **Cancel**, the close
+button, or `Escape` leaves the content unchanged. **Copy text** copies the
+rendered preview as rich text with a plain-text fallback, and **Copy raw
+markdown** copies the current markdown source as plain text.
 
 ## Code editor page
 
