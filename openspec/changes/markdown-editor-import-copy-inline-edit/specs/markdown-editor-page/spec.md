@@ -110,7 +110,13 @@ content with the textarea's markdown and render it in the preview.
 #### Scenario: Importing renders the pasted markdown
 
 - **WHEN** the user pastes raw markdown into the modal's textarea and activates `Import`
-- **THEN** the modal closes, the preview renders the imported markdown, and the markdown content and character count reflect the imported text
+- **THEN** the modal closes, the preview renders the imported markdown, and the markdown content and character count reflect the imported text as rendered in the preview
+
+#### Scenario: Import closes the modal and updates the character count automatically
+
+- **WHEN** the user activates `Import`
+- **THEN** the modal closes immediately without requiring a further action
+- **AND** the character count updates to the rendered preview text length without requiring an additional edit
 
 #### Scenario: Import replaces previous content
 
@@ -147,6 +153,11 @@ content with the textarea's markdown and render it in the preview.
 
 - **WHEN** the user cancels or closes the modal without activating `Import`
 - **THEN** the editor content and preview are unchanged
+
+#### Scenario: Preview rendering works with browser DOM collections
+
+- **WHEN** the page renders, imports, or clears markdown in a browser where `childNodes` is an array-like `NodeList`
+- **THEN** rendering completes without throwing and the preview input handling and character count remain wired
 
 ### Requirement: Copy text copies the rendered preview as rich text
 
@@ -194,7 +205,7 @@ browser session persistence, adapted to the single preview surface.
 - **WHEN** the user selects `Toggle margins`
 - **THEN** the workspace margins inset the full-width preview on viewports 768 px and wider and toggle off again on the next selection
 
-#### Scenario: Character count tracks the markdown content
+#### Scenario: Character count tracks the preview content
 
-- **WHEN** the user types, edits, imports, or clears content
-- **THEN** the displayed character count matches the current markdown content length
+- **WHEN** the user types, edits, applies a shortcut, imports, or clears content
+- **THEN** the displayed character count matches the character length of the rendered preview text in `#mdPreview`

@@ -52,7 +52,9 @@ the raw editor, so the two changes conflict on layout and must be reconciled.
 `aria-multiline="true"`). Changes are handled on `input`:
 
 - Read the edited DOM and serialize it back to markdown (`serializePreview`).
-- Update the character count from the serialized markdown length.
+- Update the character count from the rendered preview text length
+  (`mdPreview.textContent.length`), so the count reflects what the preview
+  shows rather than serialized markdown syntax.
 - Call `persistContent()` with the serialized markdown.
 - Do **not** re-run `marked.parse` on every input, because rerendering the
   whole preview would reset the caret and selection on each keystroke.
@@ -96,8 +98,9 @@ A single `input` listener inspects the caret's current text block:
   `PRE` back to ` ``` ` fences, so the markdown source, character count, copy
   raw, and session persistence round-trip the code block.
 
-The transformation runs before serialization, so the markdown source and
-character count immediately reflect the shortcut result. The literal `>> `
+The transformation runs before serialization, so the markdown source and the
+rendered preview text used for the character count immediately reflect the
+shortcut result. The literal `>> `
 prefix from issue #52 is the trigger; standard single-`>` behavior is an open
 question rather than an assumption baked into the code.
 
@@ -111,9 +114,10 @@ The modal is static markup in `markdown-editor.html` (hidden by default) with a
 large `<textarea>` and `Import`/`Cancel` buttons, toggled by `hidden` and ARIA
 attributes in `markdown-editor.js`. It opens from the `Import markdown` option,
 focuses the textarea, closes on `Import`, `Cancel`, or Escape, and returns focus
-to the options toggle. `Import` replaces the markdown source, sets the preview
-via `marked.parse`, updates the character count, marks the page dirty, and calls
-`persistContent()`.
+to the options toggle. On `Import`, the modal closes first so it always closes
+automatically, then replaces the markdown source, sets the preview via
+`marked.parse`, updates the character count from the rendered preview text,
+marks the page dirty, and calls `persistContent()`.
 
 Alternative rejected: Bootstrap's modal plugin. The page deliberately does not
 load Bootstrap JavaScript (the shared header owns its own dropdown behavior),
@@ -158,7 +162,10 @@ copy-text output collapses them. The preview stylesheet therefore does not apply
 `pre-wrap` to the preview container (it uses normal HTML whitespace collapsing),
 resets ordinary block margins to zero (`#mdPreview p { margin: 0; }`), and
 `renderIntoPreview` drops whitespace-only text nodes between top-level block
-elements after parsing. Fenced code blocks keep their literal whitespace
+elements after parsing. The cleanup iterates `childNodes` by index or copies it
+into a plain array without calling `NodeList.slice()`, which real browser DOM
+collections do not provide; an exception there would abort initialization and
+import handling. Fenced code blocks keep their literal whitespace
 through preformatted styling. Heading, blockquote, and code styling is
 preserved. This keeps imported markdown matching the formatted copy-text output
 without changing the markdown source or serializer behavior.

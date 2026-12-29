@@ -142,7 +142,7 @@ test('Heading shortcuts convert on line start and keep typing inside the heading
         page.typeInPreview(entry.text);
         assert.equal(page.element('mdPreview').children[0], block, 'further typing stays in the converted heading');
         assert.equal(block.textContent, entry.text);
-        assert.equal(page.charCount(), String(entry.expected.length));
+        assert.equal(page.charCount(), String(entry.text.length));
 
         page.typeTitle('Heading');
         assert.equal(latestContent(page), entry.expected);
@@ -158,7 +158,7 @@ test('Double-angle prefix converts into a blockquote and keeps typing inside it'
     page.typeInPreview('Quoted');
     assert.equal(page.element('mdPreview').children[0], block);
     assert.equal(block.textContent, 'Quoted');
-    assert.equal(page.charCount(), String('>> Quoted'.length));
+    assert.equal(page.charCount(), String('Quoted'.length));
 
     page.typeTitle('Quote');
     assert.equal(latestContent(page), '>> Quoted');
@@ -180,7 +180,7 @@ test('Triple backticks create a fenced code block and keep typing inside it', ()
     page.typeInPreview('const x = 1;');
     assert.equal(page.element('mdPreview').children[0], block, 'further typing stays in the code block');
     assert.equal(block.children[0].textContent, 'const x = 1;');
-    assert.equal(page.charCount(), String('```\nconst x = 1;\n```'.length));
+    assert.equal(page.charCount(), String('const x = 1;'.length));
 
     page.typeTitle('Snippet');
     assert.equal(latestContent(page), '```\nconst x = 1;\n```');
@@ -196,12 +196,12 @@ test('Backtick-delimited text becomes inline code and serializes with backticks'
     const block = page.element('mdPreview').children[0];
     assert.equal(block.children[0].tagName, 'CODE');
     assert.equal(block.children[0].textContent, 'code');
-    assert.equal(page.charCount(), String('Use `code`'.length));
+    assert.equal(page.charCount(), String('Use code'.length));
 
     page.typeInPreview(' here');
     assert.equal(block.textContent, 'Use code here');
     assert.equal(block.children[0].tagName, 'CODE');
-    assert.equal(page.charCount(), String('Use `code` here'.length));
+    assert.equal(page.charCount(), String('Use code here'.length));
 
     page.typeTitle('Code');
     assert.equal(latestContent(page), 'Use `code` here');
@@ -254,8 +254,22 @@ test('Edits persist to the browser session and round-trip on reload', () => {
     assert.equal(reloaded.charCount(), '7');
 
     reloaded.typeInPreview('!');
-    assert.equal(reloaded.charCount(), '8');
+    assert.equal(reloaded.charCount(), String('Notes!'.length), 'the count follows the rendered heading text');
     assert.equal(latestContent(reloaded), '# Notes!');
+});
+
+test('Character count reflects rendered preview text for imported markdown', () => {
+    const page = openMarkdownPage(sessionsModule.memoryStorage(), {
+        marked: { parse: (text) => (text ? '<h1>Title</h1>\n<p>Body</p>\n' : '') },
+    });
+    page.openImportModal();
+    page.typeImportText('# Title\n\nBody');
+    page.confirmImport();
+    assert.equal(page.charCount(), String(page.element('mdPreview').textContent.length));
+    assert.equal(page.charCount(), String('TitleBody'.length), 'markdown syntax is not counted');
+    page.typeTitle('Rendered count');
+    page.hide();
+    assert.equal(latestContent(page), '# Title\n\nBody');
 });
 
 test('Clear editor empties the preview and keeps the title', () => {
@@ -300,6 +314,32 @@ test('Rendering imported markdown removes whitespace-only inter-block text nodes
     assert.deepEqual(topLevel.map((node) => node.tagName), ['H1', 'P']);
     assert.ok(topLevel.every((node) => node.nodeType === 1), 'no whitespace-only text nodes remain between blocks');
     assert.equal(preview.innerHTML, '<h1>Title</h1><p>Body</p>', 'inter-block newlines are not displayed');
+});
+
+test('Import closes the modal and updates the character count with a NodeList-like preview', () => {
+    const page = openMarkdownPage(sessionsModule.memoryStorage(), {
+        marked: { parse: (text) => (text ? '<h1>Title</h1>\n<p>Body</p>\n' : '') },
+    });
+    const preview = page.element('mdPreview');
+    const internal = preview.childNodes;
+    Object.defineProperty(preview, 'childNodes', {
+        configurable: true,
+        get() {
+            const list = { length: internal.length };
+            for (let index = 0; index < internal.length; index += 1) {
+                list[index] = internal[index];
+            }
+            return list;
+        },
+    });
+
+    page.openImportModal();
+    assert.equal(page.isImportModalOpen(), true);
+    page.typeImportText('# Title\n\nBody');
+    page.confirmImport();
+
+    assert.equal(page.isImportModalOpen(), false, 'activating Import closes the modal automatically');
+    assert.equal(page.charCount(), String('TitleBody'.length), 'character count updates from the rendered preview');
 });
 
 test('Import markdown opens a modal and importing replaces and persists the content', () => {

@@ -43,7 +43,7 @@
     }
 
     function stripInterBlockWhitespace(root) {
-        const children = (root.childNodes || []).slice();
+        const children = Array.from(root.childNodes || []);
         for (let index = 0; index < children.length; index += 1) {
             const child = children[index];
             if (child.nodeType !== 3) {
@@ -537,9 +537,13 @@
         }
     }
 
+    function previewCharCount() {
+        return (mdPreview.textContent || '').length;
+    }
+
     function syncFromPreview() {
         markdownSource = serializePreview(mdPreview);
-        charCount.textContent = String(markdownSource.length);
+        charCount.textContent = String(previewCharCount());
         persistContent();
     }
 
@@ -555,7 +559,7 @@
     function clearEditor() {
         markdownSource = '';
         renderIntoPreview('');
-        charCount.textContent = '0';
+        charCount.textContent = String(previewCharCount());
         persistContent();
         dirty = false;
     }
@@ -592,12 +596,12 @@
     }
 
     function confirmImport() {
+        closeImportModal();
         const value = importTextarea ? String(importTextarea.value || '') : '';
         markdownSource = value;
         renderIntoPreview(markdownSource);
-        charCount.textContent = String(markdownSource.length);
+        charCount.textContent = String(previewCharCount());
         persistContent();
-        closeImportModal();
     }
 
     // ── Clipboard actions ────────────────────────────────────────────────────
@@ -726,7 +730,7 @@
 
     markdownSource = stored.content || '';
     renderIntoPreview(markdownSource);
-    charCount.textContent = String(markdownSource.length);
+    charCount.textContent = String(previewCharCount());
 
     mdPreview.addEventListener('input', onPreviewInput);
 

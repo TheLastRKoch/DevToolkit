@@ -46,6 +46,13 @@ to import markdown and copy the rendered text or the raw markdown source.
   display as extra spaces or line breaks in the preview (matching the formatted
   copy-text output). Literal whitespace is preserved only in preformatted code
   blocks.
+- Character count reflects the rendered preview: the `Characters:` count is the
+  character length of the preview's rendered text (`#mdPreview` text content),
+  not the serialized markdown source length, and it refreshes immediately after
+  Import.
+- Activating `Import` always closes the modal automatically and refreshes the
+  preview and character count; preview rendering operations must handle real
+  browser DOM collections (array-like `NodeList`s) without throwing.
 - Keep the existing page behavior: shared page header and title, Options
   dropdown (`Toggle margins`, `Clear editor`), workspace margins toggle,
   character count, and browser session storage/versioning.

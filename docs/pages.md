@@ -142,11 +142,12 @@ one. The rendered markdown preview is the page's only editing surface: it spans
 the full workspace width, flows in the page content with no boxed panel or
 separate scrollbar, and accepts direct edits (moving the caret, changing text,
 typing spaces, and inserting new lines). The edits serialize back to a markdown
-string for the character count and browser session storage/versioning. That
-serialization preserves imported line breaks without adding blank lines between
-ordinary lines; a new line is emitted only immediately after `# `, `## `, and
-`### ` headings. The `Toggle margins` option insets the preview by 200 px on
-viewports 768 px and wider.
+string for browser session storage/versioning, and the character count reflects
+the rendered preview text shown in the editor rather than the markdown source.
+That serialization preserves imported line breaks without adding blank lines
+between ordinary lines; a new line is emitted only immediately after `# `,
+`## `, and `### ` headings. The `Toggle margins` option insets the preview by
+200 px on viewports 768 px and wider.
 
 While editing the preview, typing markdown shortcuts converts them in place:
 `# `, `## `, and `### ` at the start of a line become `h1`, `h2`, and `h3`

@@ -55,6 +55,18 @@
 - [x] 9.1 In `public/markdown-editor.html`, remove `white-space: pre-wrap` from `#mdPreview` so rendered soft line breaks and inter-block whitespace collapse like normal HTML, while preformatted code blocks keep their literal whitespace; verify the preview no longer shows extra spaces/new lines that copy text does not show.
 - [x] 9.2 Add tests in `test/markdown-editor.test.js` asserting the preview container does not use `pre-wrap` and that rendered code blocks retain preformatted whitespace; verify with `node --test test/markdown-editor.test.js` and `npm test`.
 
+## 10. Count characters from the rendered preview
+
+- [x] 10.1 In `public/static/scripts/markdown-editor.js`, compute the character count from `mdPreview.textContent.length` in `syncFromPreview`, `clearEditor`, `confirmImport`, and initial load so the count matches the rendered preview text instead of serialized markdown; verify typing, shortcuts, import, clear, and reload all update the count.
+- [x] 10.2 Update tests in `test/markdown-editor.test.js` to assert the character count matches the rendered preview text length (including heading shortcuts, imported markdown, and clear); verify with `node --test test/markdown-editor.test.js` and `npm test`.
+- [x] 10.3 Update `docs/pages.md` to state the character count reflects the rendered preview text; verify docs match the page.
+
+## 11. Make import close reliably and fix browser DOM collection handling
+
+- [x] 11.1 In `public/static/scripts/markdown-editor.js`, change `stripInterBlockWhitespace` to iterate `childNodes` without `.slice()` (use an index loop or `Array.from`) so it works with real browser `NodeList` collections and never aborts initialization or import rendering.
+- [x] 11.2 In `public/static/scripts/markdown-editor.js`, have `confirmImport` close the modal first (or in a `finally`) so activating `Import` always closes the modal, then render the imported markdown and update `#charCount` from the rendered preview text; verify both happen without requiring another edit.
+- [x] 11.3 Add regression tests in `test/markdown-editor.test.js` simulating a `NodeList`-like `childNodes` without `.slice()` and asserting import closes the modal and updates the character count automatically; verify with `node --test test/markdown-editor.test.js` and `npm test`.
+
 ## Workflow follow-up
 
 - Reconcile or archive the conflicting `render-markdown-preview-inline` change before merging this change's implementation.
