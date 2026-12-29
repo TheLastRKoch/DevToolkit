@@ -150,16 +150,190 @@ function openTemplatePage(storage, { clock, sessionId } = {}) {
     });
 }
 
-function openMarkdownPage(storage, { clock, sessionId } = {}) {
-    return buildHarness({
-        ids: ['mdInput', 'mdPreview', 'charCount', 'btnExpandEditor', 'btnExpandPreview', 'rawPane', 'previewPane', 'paneDivider', 'paneDividerMobile', 'editorWorkspace', 'currentYear'],
+function textNodesIn(node, out) {
+    const children = node.childNodes || [];
+    for (const child of children) {
+        if (child.nodeType === 3) {
+            out.push(child);
+        } else if (child.nodeType === 1) {
+            textNodesIn(child, out);
+        }
+    }
+    return out;
+}
+
+function setSelectionCaret(page, node, offset) {
+    page.window.getSelection().collapse(node, offset);
+}
+
+function placeCaretAtEnd(page, preview) {
+    const textNodes = textNodesIn(preview, []);
+    if (textNodes.length > 0) {
+        const last = textNodes[textNodes.length - 1];
+        setSelectionCaret(page, last, last.nodeValue.length);
+        return;
+    }
+    const blocks = preview.children;
+    if (blocks.length > 0) {
+        setSelectionCaret(page, blocks[blocks.length - 1], 0);
+        return;
+    }
+    const paragraph = page.document.createElement('p');
+    preview.appendChild(paragraph);
+    setSelectionCaret(page, paragraph, 0);
+}
+
+function insertTextAtCaret(page, preview, char) {
+    const selection = page.window.getSelection();
+    let node = selection.anchorNode;
+    let offset = selection.anchorOffset;
+    if (!node || !preview.contains(node)) {
+        placeCaretAtEnd(page, preview);
+        node = selection.anchorNode;
+        offset = selection.anchorOffset;
+    }
+    if (node.nodeType === 3) {
+        const value = node.nodeValue;
+        node.nodeValue = value.slice(0, offset) + char + value.slice(offset);
+        setSelectionCaret(page, node, offset + char.length);
+        return;
+    }
+    if (node.nodeType === 1) {
+        const childNodes = node.childNodes;
+        if (offset < childNodes.length) {
+            const child = childNodes[offset];
+            if (child.nodeType === 3) {
+                child.nodeValue = char + child.nodeValue;
+                setSelectionCaret(page, child, char.length);
+                return;
+            }
+            const textNode = page.document.createTextNode(char);
+            node.insertBefore(textNode, child);
+            setSelectionCaret(page, textNode, char.length);
+            return;
+        }
+        const last = childNodes[childNodes.length - 1];
+        if (last && last.nodeType === 3) {
+            last.nodeValue += char;
+            setSelectionCaret(page, last, last.nodeValue.length);
+            return;
+        }
+        const textNode = page.document.createTextNode(char);
+        node.appendChild(textNode);
+        setSelectionCaret(page, textNode, char.length);
+    }
+}
+
+function directBlockOf(preview, node) {
+    let current = node;
+    if (current && current.nodeType === 3) {
+        current = current.parentNode;
+    }
+    while (current && current !== preview) {
+        if (current.parentNode === preview && current.nodeType === 1) {
+            return current;
+        }
+        current = current.parentNode;
+    }
+    return null;
+}
+
+function caretTextOffset(block, node, offset) {
+    const textNodes = textNodesIn(block, []);
+    if (node && node.nodeType === 3) {
+        let count = 0;
+        for (const textNode of textNodes) {
+            if (textNode === node) {
+                return count + offset;
+            }
+            count += textNode.nodeValue.length;
+        }
+        return count;
+    }
+    if (node === block) {
+        const total = (block.textContent || '').length;
+        if (offset >= block.childNodes.length) {
+            return total;
+        }
+        let count = 0;
+        for (let index = 0; index < offset; index += 1) {
+            const child = block.childNodes[index];
+            count += child.nodeType === 3 ? child.nodeValue.length : (child.textContent || '').length;
+        }
+        return count;
+    }
+    return (block.textContent || '').length;
+}
+
+function openMarkdownPage(storage, { clock, sessionId, marked } = {}) {
+    const page = buildHarness({
+        ids: [
+            'mdPreview', 'charCount', 'previewPane', 'editorWorkspace', 'currentYear',
+            'importModal', 'importDialog', 'importModalTitle', 'importTextarea',
+            'btnImportConfirm', 'btnImportCancel', 'btnImportClose',
+        ],
         script: readScript('markdown-editor.js'),
         storage,
         clock,
         sessionId,
         kind: 'markdown-editor',
-        globals: { marked: { parse: (text) => `<p>${text}</p>` } },
+        globals: { marked: marked || { parse: (text) => `<p>${text}</p>` } },
     });
+
+    page.previewHtml = () => page.element('mdPreview').innerHTML;
+    page.charCount = () => page.element('charCount').textContent;
+    page.caret = () => {
+        const selection = page.window.getSelection();
+        return { node: selection.anchorNode, offset: selection.anchorOffset };
+    };
+    page.setCaret = (node, offset) => setSelectionCaret(page, node, offset);
+    page.caretAtEnd = () => placeCaretAtEnd(page, page.element('mdPreview'));
+    page.typeInPreview = (text) => {
+        const preview = page.element('mdPreview');
+        for (const char of Array.from(String(text))) {
+            insertTextAtCaret(page, preview, char);
+            preview.dispatch('input', { inputType: 'insertText', data: char });
+        }
+    };
+    page.pressEnter = () => {
+        const preview = page.element('mdPreview');
+        const selection = page.window.getSelection();
+        const block = directBlockOf(preview, selection.anchorNode);
+        if (!block) {
+            const paragraph = page.document.createElement('p');
+            preview.appendChild(paragraph);
+            setSelectionCaret(page, paragraph, 0);
+            preview.dispatch('input', { inputType: 'insertParagraph' });
+            return;
+        }
+        const text = block.textContent || '';
+        const offset = caretTextOffset(block, selection.anchorNode, selection.anchorOffset);
+        block.textContent = text.slice(0, offset);
+        const next = page.document.createElement('p');
+        const after = text.slice(offset);
+        if (after !== '') {
+            next.textContent = after;
+        }
+        const children = preview.childNodes;
+        const index = children.indexOf(block);
+        const reference = index >= 0 && index + 1 < children.length ? children[index + 1] : null;
+        preview.insertBefore(next, reference);
+        setSelectionCaret(page, next, 0);
+        preview.dispatch('input', { inputType: 'insertParagraph' });
+    };
+    page.isImportModalOpen = () => !page.element('importModal').hidden;
+    page.openImportModal = () => {
+        page.openOptions();
+        page.selectOption(1);
+    };
+    page.typeImportText = (value) => {
+        page.element('importTextarea').value = value;
+    };
+    page.confirmImport = () => page.element('btnImportConfirm').dispatch('click', {});
+    page.cancelImport = () => page.element('btnImportCancel').dispatch('click', {});
+    page.closeImportModal = () => page.element('btnImportClose').dispatch('click', {});
+    page.escapeImportModal = () => page.document.dispatch('keydown', { key: 'Escape' });
+    return page;
 }
 
 function createQuillStub() {

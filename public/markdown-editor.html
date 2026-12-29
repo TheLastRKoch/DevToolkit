@@ -23,38 +23,30 @@
             }
         }
 
-        #rawPane,
         #previewPane {
             min-width: 0;
             min-height: 0;
-            flex: 1 1 50%;
             width: 100%;
-        }
-
-        @media (min-width: 768px) {
-            #rawPane,
-            #previewPane {
-                width: 50%;
-            }
-
-            #rawPane {
-                align-self: flex-start;
-            }
-        }
-
-        #mdInput {
-            resize: none;
-            tab-size: 2;
-            font-family: monospace;
-            height: calc(100vh - 260px);
-            min-height: 240px;
+            flex: 1 1 auto;
         }
 
         #mdPreview {
             word-wrap: break-word;
+            width: 100%;
+            min-height: 240px;
+            outline: none;
+        }
+
+        #mdPreview:focus {
+            outline: none;
         }
 
         /* Basic markdown preview typography */
+        #mdPreview p {
+            margin-top: 0;
+            margin-bottom: 0;
+        }
+
         #mdPreview h1, #mdPreview h2, #mdPreview h3,
         #mdPreview h4, #mdPreview h5, #mdPreview h6 {
             margin-top: 1rem;
@@ -101,11 +93,50 @@
             background: #f8f9fa;
         }
 
-        /* Vertical rule between panes */
-        .pane-divider {
-            width: 1px;
-            background-color: #dee2e6;
-            flex-shrink: 0;
+        /* Import markdown modal */
+        .import-modal[hidden] {
+            display: none;
+        }
+
+        .import-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 1050;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .import-dialog {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            width: min(720px, 100%);
+            max-height: 90vh;
+            padding: 1rem;
+            background: #ffffff;
+            border-radius: 6px;
+        }
+
+        .import-dialog-header,
+        .import-dialog-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .import-dialog-actions {
+            justify-content: flex-end;
+        }
+
+        .import-textarea {
+            width: 100%;
+            min-height: 260px;
+            resize: vertical;
+            font-family: monospace;
         }
     </style>
 </head>
@@ -121,27 +152,18 @@
     <div class="container-fluid flex-grow-1 d-flex flex-column">
         <div id="pageHeader"></div>
 
-        <!-- Editor workspace -->
-        <div id="editorWorkspace" class="d-flex flex-column flex-md-row flex-grow-1 mt-3 mb-3">
-
-            <!-- Left Pane: Raw Markdown Input -->
-            <section id="rawPane" class="d-flex flex-column flex-grow-1" aria-label="Raw Markdown Editor">
-                <!-- Top toolbar -->
-                <div class="d-flex justify-content-end align-items-center py-1 px-3 bg-light border-bottom" style="min-height: 34px;">
-                    <button id="btnExpandEditor" type="button"
-                        class="btn btn-sm btn-outline-secondary font-monospace fw-bold py-0 px-2"
-                        title="Expand editor full screen"
-                        aria-label="Expand editor full screen">[]</button>
-                </div>
-
-                <!-- Textarea -->
-                <textarea
-                    id="mdInput"
-                    class="form-control rounded-0 flex-grow-1 p-3 overflow-auto"
-                    placeholder="Type or paste markdown here..."
+        <!-- Editor workspace: a single full-width editable preview -->
+        <div id="editorWorkspace" class="d-flex flex-column flex-grow-1 mt-3 mb-3">
+            <section id="previewPane" class="d-flex flex-column flex-grow-1" aria-label="Markdown Editor">
+                <div
+                    id="mdPreview"
+                    class="p-3 px-md-4 text-dark flex-grow-1"
+                    contenteditable="true"
+                    role="textbox"
+                    aria-multiline="true"
+                    aria-label="Markdown editor"
                     spellcheck="false"
-                    aria-label="Markdown text editor"
-                ></textarea>
+                ></div>
 
                 <!-- Bottom character count status bar -->
                 <div id="editorStatusBar"
@@ -150,36 +172,27 @@
                     <span>Characters: <span id="charCount">0</span></span>
                 </div>
             </section>
+        </div>
+    </div>
 
-            <!-- Pane divider (visible in split view) -->
-            <div id="paneDivider" class="pane-divider d-none d-md-block" aria-hidden="true"></div>
-            <hr id="paneDividerMobile" class="d-md-none m-0 border-secondary" aria-hidden="true">
-
-            <!-- Right Pane: Rendered Markdown Preview -->
-            <section id="previewPane" class="d-flex flex-column flex-grow-1" aria-label="Rendered Markdown Preview">
-                <!-- Top toolbar -->
-                <div class="d-flex justify-content-end align-items-center py-1 px-3 bg-light border-bottom" style="min-height: 34px;">
-                    <button id="btnExpandPreview" type="button"
-                        class="btn btn-sm btn-outline-secondary font-monospace fw-bold py-0 px-2"
-                        title="Expand preview full screen"
-                        aria-label="Expand preview full screen">[]</button>
-                </div>
-
-                <!-- Preview content -->
-                <div
-                    id="mdPreview"
-                    class="p-3 px-md-4 text-dark"
-                    aria-live="polite"
-                ></div>
-
-                <!-- Bottom spacer matching editor status bar height -->
-                <div id="previewStatusBar"
-                    class="d-flex justify-content-end align-items-center py-1 px-3 bg-light border-top text-muted small"
-                    style="min-height: 28px;"
-                    aria-hidden="true">
-                    <span>&nbsp;</span>
-                </div>
-            </section>
+    <!-- Import markdown modal -->
+    <div id="importModal" class="import-modal" hidden aria-hidden="true">
+        <div id="importDialog" class="import-dialog" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+            <div class="import-dialog-header">
+                <h2 id="importModalTitle" class="h5 mb-0">Import markdown</h2>
+                <button id="btnImportClose" type="button" class="btn-close" aria-label="Close"></button>
+            </div>
+            <textarea
+                id="importTextarea"
+                class="form-control import-textarea"
+                placeholder="Paste raw markdown here..."
+                aria-label="Markdown to import"
+                spellcheck="false"
+            ></textarea>
+            <div class="import-dialog-actions">
+                <button id="btnImportCancel" type="button" class="btn btn-outline-secondary btn-sm">Cancel</button>
+                <button id="btnImportConfirm" type="button" class="btn btn-primary btn-sm">Import</button>
+            </div>
         </div>
     </div>
 
