@@ -38,7 +38,7 @@ test('markdown text and title are stored on the browser session', () => {
     page.typeInPreview('# Notes');
     assert.equal(page.element('mdPreview').children[0].tagName, 'H1');
     assert.equal(page.element('mdPreview').children[0].textContent, 'Notes');
-    assert.equal(page.charCount(), '7');
+    assert.equal(page.charCount(), String('Notes'.length));
     assert.equal(sessionsModule.listAll(storage).length, 0, 'untitled work is not stored');
 
     page.typeTitle('Scratch pad');

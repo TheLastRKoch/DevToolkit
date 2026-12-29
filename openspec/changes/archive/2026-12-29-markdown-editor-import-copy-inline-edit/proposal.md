@@ -25,14 +25,34 @@ to import markdown and copy the rendered text or the raw markdown source.
   - `### [text]` becomes an `h3` heading
   - `` `[text]` `` becomes inline code
   - `>> [text]` becomes a markdown blockquote
+  - ` ``` ` at the start of a line becomes a fenced code block, rendered as a
+    code block in the preview and serialized back as ` ``` ` fences
 - Add three Options dropdown entries:
   - **Import markdown** — opens a modal containing a large rectangular textarea;
     pasting raw markdown and activating **Import** replaces the editor content
-    and renders the imported markdown in the preview.
+    and renders the imported markdown in the preview, preserving the imported
+    markdown's line breaks without inserting extra new lines between ordinary
+    lines.
   - **Copy text** — copies the rendered preview content to the clipboard as rich
     text.
   - **Copy raw markdown** — copies the current markdown source to the clipboard
     as plain text.
+- Keep serialization newline behavior minimal: the markdown source SHALL NOT
+  gain extra new lines when the preview is serialized; a new line is emitted only
+  immediately after `# `, `## `, and `### ` headings.
+- Render imported markdown with zero extra vertical line spacing and normal HTML
+  whitespace collapsing: ordinary paragraphs have no top/bottom margin, and
+  source soft line breaks or whitespace between rendered block elements do not
+  display as extra spaces or line breaks in the preview (matching the formatted
+  copy-text output). Literal whitespace is preserved only in preformatted code
+  blocks.
+- Character count reflects the rendered preview: the `Characters:` count is the
+  character length of the preview's rendered text (`#mdPreview` text content),
+  not the serialized markdown source length, and it refreshes immediately after
+  Import.
+- Activating `Import` always closes the modal automatically and refreshes the
+  preview and character count; preview rendering operations must handle real
+  browser DOM collections (array-like `NodeList`s) without throwing.
 - Keep the existing page behavior: shared page header and title, Options
   dropdown (`Toggle margins`, `Clear editor`), workspace margins toggle,
   character count, and browser session storage/versioning.
@@ -57,8 +77,9 @@ to import markdown and copy the rendered text or the raw markdown source.
   remove the raw pane, divider, and expand controls; make the preview full
   width; add the import modal markup and styles.
 - [`public/static/scripts/markdown-editor.js`](../../../../public/static/scripts/markdown-editor.js) —
-  editable preview controller, markdown shortcut handling, source
-  synchronization/serialization, import modal behavior, and clipboard actions.
+  editable preview controller, markdown shortcut handling (including the
+  fenced code block shortcut), source synchronization/serialization, import
+  modal behavior, and clipboard actions.
 - [`test/markdown-editor.test.js`](../../../../test/markdown-editor.test.js),
   [`test/markdown-editor-page.test.js`](../../../../test/markdown-editor-page.test.js),
   [`test/helpers/pages.js`](../../../../test/helpers/pages.js) — update layout

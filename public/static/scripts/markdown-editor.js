@@ -42,9 +42,24 @@
         return marked.parse(text, markedOptions);
     }
 
+    function stripInterBlockWhitespace(root) {
+        const children = Array.from(root.childNodes || []);
+        for (let index = 0; index < children.length; index += 1) {
+            const child = children[index];
+            if (child.nodeType !== 3) {
+                continue;
+            }
+            const value = normalizeText(child.nodeValue !== undefined ? child.nodeValue : child.textContent);
+            if (value.trim() === '' && typeof root.removeChild === 'function') {
+                root.removeChild(child);
+            }
+        }
+    }
+
     function renderIntoPreview(markdown) {
         const html = renderMarkdown(markdown || '');
         mdPreview.innerHTML = html && String(html).trim() !== '' ? html : '<p><br></p>';
+        stripInterBlockWhitespace(mdPreview);
     }
 
     // ── Markdown serialization (DOM -> markdown source) ──────────────────────
@@ -144,7 +159,20 @@
                 }
             }
         }
-        return parts.join('\n\n');
+        return parts.join('\n');
+    }
+
+    function joinBlocks(blocks) {
+        let result = '';
+        for (let index = 0; index < blocks.length; index += 1) {
+            if (index > 0) {
+                const previous = blocks[index - 1];
+                const extra = previous.tag === 'H1' || previous.tag === 'H2' || previous.tag === 'H3';
+                result += extra ? '\n\n' : '\n';
+            }
+            result += blocks[index].value;
+        }
+        return result;
     }
 
     function serializeBlock(block) {
@@ -162,8 +190,7 @@
             return inner.split('\n').map((line) => '>> ' + line).join('\n');
         }
         if (tag === 'PRE') {
-            const code = inlineChildren(block);
-            return '```\n' + code + '\n```';
+            return '```\n' + textOf(block) + '\n```';
         }
         if (tag === 'UL' || tag === 'OL') {
             const items = [];
@@ -187,29 +214,29 @@
 
     function serializePreview(root) {
         const children = root.childNodes || [];
-        const parts = [];
+        const blocks = [];
         for (let index = 0; index < children.length; index += 1) {
             const child = children[index];
             if (child.nodeType === 3) {
                 const value = serializeInline(child).trim();
                 if (value !== '') {
-                    parts.push(value);
+                    blocks.push({ value, tag: null });
                 }
             } else if (child.nodeType === 1) {
                 if (isBlockElement(child)) {
                     const value = serializeBlock(child);
                     if (value.trim() !== '') {
-                        parts.push(value);
+                        blocks.push({ value, tag: child.tagName });
                     }
                 } else {
                     const value = serializeInline(child);
                     if (value.trim() !== '') {
-                        parts.push(value);
+                        blocks.push({ value, tag: null });
                     }
                 }
             }
         }
-        return parts.join('\n\n');
+        return joinBlocks(blocks);
     }
 
     // ── Selection helpers and typing shortcuts ───────────────────────────────
@@ -286,6 +313,49 @@
             }
         }
         setCaret(parent, position);
+    }
+
+    function insideCodeBlock(node) {
+        let current = node;
+        while (current && current !== mdPreview) {
+            if (current.nodeType === 1 && (current.tagName === 'PRE' || current.tagName === 'CODE')) {
+                return true;
+            }
+            current = current.parentNode;
+        }
+        return false;
+    }
+
+    function convertCodeBlockShortcut() {
+        const selection = currentSelection();
+        const caret = selectionCaret(selection);
+        if (!caret) {
+            return false;
+        }
+        const block = closestBlock(caret.node);
+        if (!block || insideCodeBlock(caret.node)) {
+            return false;
+        }
+        const text = textOf(block);
+        if (!text.startsWith('```')) {
+            return false;
+        }
+        const parent = block.parentNode;
+        if (!parent) {
+            return false;
+        }
+        const pre = document.createElement('PRE');
+        const code = document.createElement('CODE');
+        code.textContent = text.slice(3);
+        pre.appendChild(code);
+        parent.insertBefore(pre, block);
+        parent.removeChild(block);
+        if (code.firstChild && code.firstChild.nodeType === 3) {
+            setCaret(code.firstChild, 0);
+        } else {
+            setCaret(code, 0);
+        }
+        return true;
     }
 
     function convertPrefixShortcut() {
@@ -467,15 +537,21 @@
         }
     }
 
+    function previewCharCount() {
+        return (mdPreview.textContent || '').length;
+    }
+
     function syncFromPreview() {
         markdownSource = serializePreview(mdPreview);
-        charCount.textContent = String(markdownSource.length);
+        charCount.textContent = String(previewCharCount());
         persistContent();
     }
 
     function onPreviewInput() {
-        convertPrefixShortcut();
-        convertInlineCodeShortcut();
+        if (!convertCodeBlockShortcut()) {
+            convertPrefixShortcut();
+            convertInlineCodeShortcut();
+        }
         syncFromPreview();
     }
 
@@ -483,7 +559,7 @@
     function clearEditor() {
         markdownSource = '';
         renderIntoPreview('');
-        charCount.textContent = '0';
+        charCount.textContent = String(previewCharCount());
         persistContent();
         dirty = false;
     }
@@ -520,12 +596,12 @@
     }
 
     function confirmImport() {
+        closeImportModal();
         const value = importTextarea ? String(importTextarea.value || '') : '';
         markdownSource = value;
         renderIntoPreview(markdownSource);
-        charCount.textContent = String(markdownSource.length);
+        charCount.textContent = String(previewCharCount());
         persistContent();
-        closeImportModal();
     }
 
     // ── Clipboard actions ────────────────────────────────────────────────────
@@ -654,7 +730,7 @@
 
     markdownSource = stored.content || '';
     renderIntoPreview(markdownSource);
-    charCount.textContent = String(markdownSource.length);
+    charCount.textContent = String(previewCharCount());
 
     mdPreview.addEventListener('input', onPreviewInput);
 
