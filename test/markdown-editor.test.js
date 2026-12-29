@@ -119,7 +119,7 @@ test('Spaces and new lines are editable and persist with the session', () => {
     assert.equal(page.element('mdPreview').children[1].textContent, 'Second line');
 
     page.typeTitle('Spaced notes');
-    assert.equal(latestContent(page), 'Hello   spaced\n\nSecond line');
+    assert.equal(latestContent(page), 'Hello   spaced\nSecond line');
 });
 
 test('Heading shortcuts convert on line start and keep typing inside the heading', () => {
@@ -164,6 +164,32 @@ test('Double-angle prefix converts into a blockquote and keeps typing inside it'
     assert.equal(latestContent(page), '>> Quoted');
 });
 
+test('Triple backticks create a fenced code block and keep typing inside it', () => {
+    const storage = sessionsModule.memoryStorage();
+    const page = openMarkdownPage(storage);
+    page.typeInPreview('```');
+    const block = page.element('mdPreview').children[0];
+    assert.equal(block.tagName, 'PRE');
+    assert.equal(block.children[0].tagName, 'CODE');
+    const caret = page.caret();
+    assert.ok(
+        caret.node === block.children[0] || caret.node.parentNode === block.children[0],
+        'the caret must be placed inside the code element',
+    );
+
+    page.typeInPreview('const x = 1;');
+    assert.equal(page.element('mdPreview').children[0], block, 'further typing stays in the code block');
+    assert.equal(block.children[0].textContent, 'const x = 1;');
+    assert.equal(page.charCount(), String('```\nconst x = 1;\n```'.length));
+
+    page.typeTitle('Snippet');
+    assert.equal(latestContent(page), '```\nconst x = 1;\n```');
+
+    const reloaded = openMarkdownPage(storage, { sessionId: page.sessionId() });
+    assert.equal(reloaded.charCount(), String('```\nconst x = 1;\n```'.length), 'reloading restores the fenced code block');
+    assert.equal(reloaded.titleInput().value, 'Snippet');
+});
+
 test('Backtick-delimited text becomes inline code and serializes with backticks', () => {
     const page = openMarkdownPage(sessionsModule.memoryStorage());
     page.typeInPreview('Use `code`');
@@ -179,6 +205,40 @@ test('Backtick-delimited text becomes inline code and serializes with backticks'
 
     page.typeTitle('Code');
     assert.equal(latestContent(page), 'Use `code` here');
+});
+
+test('Imported multi-line markdown keeps its new lines after editing and copying raw', async () => {
+    const page = openMarkdownPage(sessionsModule.memoryStorage());
+    page.openImportModal();
+    page.typeImportText('line one\nline two\nline three');
+    page.confirmImport();
+    assert.equal(page.charCount(), String('line one\nline two\nline three'.length));
+
+    page.typeInPreview('!');
+    assert.equal(page.charCount(), String('line one\nline two\nline three!'.length), 'editing does not add new lines');
+
+    const plainWrites = [];
+    page.window.navigator = {
+        clipboard: {
+            writeText: (text) => {
+                plainWrites.push(text);
+                return Promise.resolve();
+            },
+        },
+    };
+    page.openOptions();
+    page.selectOption(3);
+    await flush();
+    assert.deepEqual(plainWrites, ['line one\nline two\nline three!'], 'copy raw markdown has no added new lines');
+});
+
+test('Heading blocks serialize with a new line after them and ordinary blocks with one', () => {
+    const page = openMarkdownPage(sessionsModule.memoryStorage());
+    page.typeInPreview('# Title');
+    page.pressEnter();
+    page.typeInPreview('Body line');
+    page.typeTitle('Heading newline');
+    assert.equal(latestContent(page), '# Title\n\nBody line');
 });
 
 test('Edits persist to the browser session and round-trip on reload', () => {
@@ -212,6 +272,34 @@ test('Clear editor empties the preview and keeps the title', () => {
     page.hide();
     assert.equal(latestContent(page), '', 'the cleared content is versioned');
     assert.equal(page.titleInput().value, 'Keep me', 'the title is kept');
+});
+
+test('Preview CSS resets paragraph margins so imported lines have zero extra spacing', () => {
+    assert.match(html, /#mdPreview p\s*\{[\s\S]*?margin-top:\s*0;[\s\S]*?margin-bottom:\s*0;/, 'paragraphs must have zero top and bottom margin');
+});
+
+test('Preview CSS collapses rendered whitespace while preformatted code retains it', () => {
+    const previewRule = html.match(/#mdPreview\s*\{([\s\S]*?)\}/);
+    assert.ok(previewRule, 'mdPreview CSS rule must exist');
+    assert.doesNotMatch(previewRule[1], /white-space\s*:\s*pre-wrap/, 'the preview must not render source whitespace with pre-wrap');
+    assert.match(html, /#mdPreview pre code\s*\{[\s\S]*?\}/, 'preformatted code styling must remain');
+    assert.ok(!/#mdPreview pre code\s*\{[\s\S]*?white-space\s*:\s*normal/.test(html), 'code blocks must keep preformatted whitespace');
+});
+
+test('Rendering imported markdown removes whitespace-only inter-block text nodes', () => {
+    const page = openMarkdownPage(sessionsModule.memoryStorage(), {
+        marked: { parse: (text) => (text ? '<h1>Title</h1>\n<p>Body</p>\n' : '') },
+    });
+    page.openImportModal();
+    page.typeImportText('# Title\n\nBody');
+    page.confirmImport();
+
+    const preview = page.element('mdPreview');
+    const topLevel = preview.childNodes;
+    assert.equal(topLevel.length, 2, 'only rendered block elements remain at the top level');
+    assert.deepEqual(topLevel.map((node) => node.tagName), ['H1', 'P']);
+    assert.ok(topLevel.every((node) => node.nodeType === 1), 'no whitespace-only text nodes remain between blocks');
+    assert.equal(preview.innerHTML, '<h1>Title</h1><p>Body</p>', 'inter-block newlines are not displayed');
 });
 
 test('Import markdown opens a modal and importing replaces and persists the content', () => {

@@ -26,11 +26,34 @@
 - [x] 4.4 Implement `Copy text` with `navigator.clipboard.write` using a `ClipboardItem` carrying `text/html` (`#mdPreview.innerHTML`) and `text/plain`, falling back to `writeText` when rich clipboard write is unavailable, and implement `Copy raw markdown` with `navigator.clipboard.writeText` of the markdown source; handle unavailable/denied clipboard access without throwing; verify tests mock both Clipboard API paths and empty-preview copy.
 - [x] 4.5 Update `docs/pages.md` to describe the editable full-width preview, the import modal, the copy actions, and the typing shortcuts; verify the documented options and shortcuts match the implemented page.
 
-## 5. Integration verification
+## 5. Add fenced code block shortcut
 
-- [x] 5.1 Run `npm test` and confirm the full suite passes, including the markdown editor, page integration, gallery, margins, and routing tests.
-- [x] 5.2 Start the server (`node server.js`), open `/markdown-editor`, and confirm: the preview is full width and editable, spaces/new lines persist, `# `, `## `, `### `, `` `text` ``, and `>> ` convert, the import modal renders pasted markdown, both copy actions write the expected clipboard formats, and `Clear editor`/`Toggle margins` still work.
-- [x] 5.3 Run `openspec validate markdown-editor-import-copy-inline-edit --strict` and confirm it passes.
+- [x] 5.1 In `public/static/scripts/markdown-editor.js`, detect a line-start ` ``` ` prefix on preview input, replace the current block with a `<pre><code>` code block, remove the typed backticks, and place the caret inside the code element; ensure prefix and backtick shortcuts are skipped inside an existing `PRE`; verify typing ` ``` ` creates a rendered code block and further typing stays inside it.
+- [x] 5.2 Confirm `serializePreview` writes the created code block back as ` ``` ` fenced markdown, and add tests in `test/markdown-editor.test.js` covering conversion, caret placement, serialization, character count, and session persistence; verify with `node --test test/markdown-editor.test.js`.
+- [x] 5.3 Update `docs/pages.md` to list the ` ``` ` code block shortcut; verify the documented shortcut matches the implemented page.
+
+## 6. Integration verification
+
+- [x] 6.1 Run `npm test` and confirm the full suite passes, including the markdown editor, page integration, gallery, margins, and routing tests.
+- [x] 6.2 Start the server (`node server.js`), open `/markdown-editor`, and confirm: the preview is full width and editable, spaces/new lines persist, `# `, `## `, `### `, `` `text` ``, and `>> ` convert, the import modal renders pasted markdown, both copy actions write the expected clipboard formats, and `Clear editor`/`Toggle margins` still work.
+- [x] 6.3 Run `openspec validate markdown-editor-import-copy-inline-edit --strict` and confirm it passes.
+
+## 7. Preserve imported line breaks in serialization
+
+- [x] 7.1 In `public/static/scripts/markdown-editor.js`, update `serializePreview` (and `serializeBlockContainer`) so blocks are not joined with extra blank lines: ordinary lines keep their original newlines, and a new line is emitted only immediately after `# `, `## `, and `### ` headings; verify importing multi-line markdown and editing does not add blank lines between ordinary lines.
+- [x] 7.2 Add tests in `test/markdown-editor.test.js` covering import of multi-line markdown followed by edit/persist/copy raw (no added new lines) and heading serialization (new line only after `#`/`##`/`###`); verify with `node --test test/markdown-editor.test.js`.
+- [x] 7.3 Update `docs/pages.md` if it describes serialization or imported markdown line behavior so it matches the heading-newline-only rule; verify the documented behavior matches the page.
+
+## 8. Render preview lines with zero extra vertical spacing
+
+- [x] 8.1 In `public/markdown-editor.html`, add preview CSS so ordinary rendered blocks have zero top/bottom margin (for example `#mdPreview p { margin: 0; }`); verify imported lines render without extra vertical gaps.
+- [x] 8.2 In `public/static/scripts/markdown-editor.js`, strip whitespace-only text nodes between top-level block elements after `marked.parse` in `renderIntoPreview` so newlines between rendered block HTML do not display as blank lines; verify imported markdown shows no blank lines not present in the source.
+- [x] 8.3 Add tests covering the zero-margin preview CSS and absence of whitespace-only inter-block nodes after rendering imported markdown; verify with `node --test test/markdown-editor.test.js` and `npm test`.
+
+## 9. Collapse rendered whitespace so preview matches formatted copy text
+
+- [x] 9.1 In `public/markdown-editor.html`, remove `white-space: pre-wrap` from `#mdPreview` so rendered soft line breaks and inter-block whitespace collapse like normal HTML, while preformatted code blocks keep their literal whitespace; verify the preview no longer shows extra spaces/new lines that copy text does not show.
+- [x] 9.2 Add tests in `test/markdown-editor.test.js` asserting the preview container does not use `pre-wrap` and that rendered code blocks retain preformatted whitespace; verify with `node --test test/markdown-editor.test.js` and `npm test`.
 
 ## Workflow follow-up
 

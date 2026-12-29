@@ -52,7 +52,7 @@ update the page's markdown content, character count, and stored session content.
 While editing the preview, the page SHALL convert the recognized markdown
 prefixes and delimiters into their rendered forms: `# ` into an `h1` heading,
 `## ` into an `h2` heading, `### ` into an `h3` heading, backtick-delimited text
-into inline code, and `>> ` into a blockquote.
+into inline code, `>> ` into a blockquote, and ` ``` ` into a fenced code block.
 
 #### Scenario: Heading shortcuts convert at line start
 
@@ -68,6 +68,16 @@ into inline code, and `>> ` into a blockquote.
 
 - **WHEN** the user types `>> ` at the start of a line in the preview
 - **THEN** the line becomes a blockquote and further typing stays inside that blockquote
+
+#### Scenario: Triple backticks create a fenced code block
+
+- **WHEN** the user types ` ``` ` at the start of a line in the preview
+- **THEN** the line becomes a rendered code block and the caret is placed inside it so further typing stays as preformatted code
+
+#### Scenario: Code block serializes with fences
+
+- **WHEN** the user copies raw markdown, persists the session, or leaves a code block created by the shortcut
+- **THEN** the markdown source contains the code block enclosed in ` ``` ` fences on their own lines
 
 ### Requirement: Options menu provides import and copy actions
 
@@ -111,6 +121,27 @@ content with the textarea's markdown and render it in the preview.
 
 - **WHEN** the user imports markdown into a titled session and leaves the page
 - **THEN** the stored session version contains the imported markdown
+
+#### Scenario: Imported line breaks are preserved without added new lines
+
+- **WHEN** the user imports multi-line markdown and then edits, persists, or copies raw markdown
+- **THEN** ordinary lines keep their original newlines and no additional blank lines are inserted between them
+
+#### Scenario: New lines appear only after headings
+
+- **WHEN** the preview is serialized to markdown
+- **THEN** a new line is emitted immediately after `# `, `## `, or `### ` headings, and no other extra new lines are added
+
+#### Scenario: Imported lines render with zero extra line spacing
+
+- **WHEN** the user imports markdown and the preview renders its lines
+- **THEN** ordinary lines and paragraphs render with no extra vertical spacing (zero top/bottom margin) and no blank lines caused by whitespace between rendered block elements
+
+#### Scenario: Rendered preview matches formatted copy-text output
+
+- **WHEN** the preview renders imported markdown that contains soft line breaks or whitespace between blocks
+- **THEN** that source whitespace collapses as normal HTML whitespace so the preview shows no extra spaces or line breaks not present in the formatted output
+- **AND** literal whitespace inside fenced code blocks is preserved
 
 #### Scenario: Import can be cancelled
 

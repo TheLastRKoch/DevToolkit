@@ -34,7 +34,6 @@
             word-wrap: break-word;
             width: 100%;
             min-height: 240px;
-            white-space: pre-wrap;
             outline: none;
         }
 
@@ -43,6 +42,11 @@
         }
 
         /* Basic markdown preview typography */
+        #mdPreview p {
+            margin-top: 0;
+            margin-bottom: 0;
+        }
+
         #mdPreview h1, #mdPreview h2, #mdPreview h3,
         #mdPreview h4, #mdPreview h5, #mdPreview h6 {
             margin-top: 1rem;

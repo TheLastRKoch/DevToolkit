@@ -67,10 +67,13 @@ no serializer, but it does not satisfy direct editing of the rendered preview.
 
 Sessions and versions continue to store a markdown string. Serialization covers
 the block and inline elements the editor itself produces: `h1`–`h3` → `# `,
-`## `, `### `; `p` → paragraph with blank-line separation; `blockquote` → `>> `;
-inline `code` → backticks; `br`/newlines preserved. Unknown elements fall back
-to their text content rather than dropping user text. Inline emphasis created
-by imported markdown is preserved where representable (`strong`/`em`).
+`## `, `### `; `p` → paragraph text; `blockquote` → `>> `; inline `code` →
+backticks; `br`/newlines preserved. Serialization does not insert extra new
+lines between ordinary lines or blocks: blocks are joined with a single newline
+only where a line break already exists, and a new line is emitted immediately
+after `h1`–`h3` headings. Unknown elements fall back to their text content
+rather than dropping user text. Inline emphasis created by imported markdown is
+preserved where representable (`strong`/`em`).
 
 Alternative rejected: store rendered HTML in sessions. That breaks existing
 stored sessions (markdown strings), gallery previews, and copy-raw/diff
@@ -86,6 +89,12 @@ A single `input` listener inspects the caret's current text block:
   at the start of the new block.
 - Backtick-delimited text is recognized when a closing backtick is typed and
   wraps the enclosed text in `<code>`.
+- Typing ` ``` ` at a line start replaces the current block with a `<pre><code>`
+  element (the code block rendered by `marked`), removing the typed backticks and
+  placing the caret at the start of the code element. Inside an existing `PRE`,
+  prefix and backtick shortcuts do not trigger. The serializer already maps
+  `PRE` back to ` ``` ` fences, so the markdown source, character count, copy
+  raw, and session persistence round-trip the code block.
 
 The transformation runs before serialization, so the markdown source and
 character count immediately reflect the shortcut result. The literal `>> `
@@ -140,7 +149,28 @@ Alternative rejected: drop the character count with the raw pane. It is an
 existing documented behavior asserted across tests and still meaningful for the
 edited markdown.
 
-### 7. Update the harnesses alongside the page
+### 7. Render preview lines with normal HTML whitespace collapsing and zero extra vertical spacing
+
+The editable preview's `white-space: pre-wrap` causes source soft line breaks
+inside `<p>` and the newline characters that `marked.parse` emits between block
+elements to render as visible spaces or line breaks, even though the formatted
+copy-text output collapses them. The preview stylesheet therefore does not apply
+`pre-wrap` to the preview container (it uses normal HTML whitespace collapsing),
+resets ordinary block margins to zero (`#mdPreview p { margin: 0; }`), and
+`renderIntoPreview` drops whitespace-only text nodes between top-level block
+elements after parsing. Fenced code blocks keep their literal whitespace
+through preformatted styling. Heading, blockquote, and code styling is
+preserved. This keeps imported markdown matching the formatted copy-text output
+without changing the markdown source or serializer behavior.
+
+Alternative rejected: keep `pre-wrap` and rewrite soft breaks into spaces during
+parsing. That mutates text content and could alter serialized markdown and the
+character count; CSS collapsing leaves the markdown source untouched.
+
+Alternative rejected: reduce `line-height` to zero. It would collapse the text
+itself; the unwanted spacing is margin and rendered whitespace, not line height.
+
+### 8. Update the harnesses alongside the page
 
 `openMarkdownPage` in `test/helpers/pages.js` swaps removed ids for the editable
 preview and modal ids (`mdPreview`, `importModal`, `importTextarea`,
@@ -192,5 +222,8 @@ import, copy, and persistence. `docs/pages.md` is updated to match.
 - Should shortcuts convert as the prefix/space or closing backtick is typed, or
   only after the user finishes the line or presses Enter? The design assumes
   immediate conversion.
+- Should the fenced code block shortcut support a language info string (for
+  example ` ```js `)? The design assumes a plain ` ``` ` fence with no language
+  tag.
 - Should `Import markdown` offer append/replace choices, or is replace-only the
   desired behavior? The design assumes replace-only.

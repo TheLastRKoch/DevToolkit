@@ -265,7 +265,7 @@ function caretTextOffset(block, node, offset) {
     return (block.textContent || '').length;
 }
 
-function openMarkdownPage(storage, { clock, sessionId } = {}) {
+function openMarkdownPage(storage, { clock, sessionId, marked } = {}) {
     const page = buildHarness({
         ids: [
             'mdPreview', 'charCount', 'previewPane', 'editorWorkspace', 'currentYear',
@@ -277,7 +277,7 @@ function openMarkdownPage(storage, { clock, sessionId } = {}) {
         clock,
         sessionId,
         kind: 'markdown-editor',
-        globals: { marked: { parse: (text) => `<p>${text}</p>` } },
+        globals: { marked: marked || { parse: (text) => `<p>${text}</p>` } },
     });
 
     page.previewHtml = () => page.element('mdPreview').innerHTML;
