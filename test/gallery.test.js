@@ -117,7 +117,7 @@ test('opening a linked page restores the session content saved in the gallery', 
 
     const markdown = openMarkdownPage(storage, { sessionId: 1 });
     assert.equal(markdown.titleInput().value, 'Notes');
-    assert.equal(markdown.element('mdInput').value, '# Raw notes');
+    assert.equal(markdown.element('mdPreview').innerHTML, '<p># Raw notes</p>');
 
     const template = openTemplatePage(storage, { sessionId: 1 });
     assert.equal(template.titleInput().value, 'Invoice');

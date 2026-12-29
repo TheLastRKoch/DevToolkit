@@ -14,15 +14,20 @@ function latestVersion(page) {
 test('the markdown page declares the shared header with its own options', () => {
     const page = openMarkdownPage(sessionsModule.memoryStorage());
 
-    assert.deepEqual(page.optionItems().map((item) => item.textContent), ['Toggle margins', 'Clear editor']);
+    assert.deepEqual(
+        page.optionItems().map((item) => item.textContent),
+        ['Toggle margins', 'Import markdown', 'Copy text', 'Copy raw markdown', 'Clear editor'],
+    );
     assert.equal(page.titleInput().getAttribute('placeholder'), 'DevToolKit');
     assert.equal(page.document.title, 'Devtoolkit');
 });
 
-test('a new markdown session starts empty', () => {
+test('a new markdown session starts empty on the editable preview', () => {
     const page = openMarkdownPage(sessionsModule.memoryStorage());
-    assert.equal(page.element('mdInput').value, '');
-    assert.equal(page.element('charCount').textContent, 0);
+    assert.equal(page.element('mdInput'), null, 'the raw editor is gone');
+    assert.equal(page.element('mdPreview').innerHTML, '<p></p>');
+    assert.equal(page.charCount(), '0');
+    assert.equal(page.element('importModal').hidden, true, 'the import modal starts hidden');
     assert.equal(page.storedSession(), null, 'an untitled session is not stored');
 });
 
@@ -30,9 +35,10 @@ test('markdown text and title are stored on the browser session', () => {
     const storage = sessionsModule.memoryStorage();
     const page = openMarkdownPage(storage);
 
-    page.type('mdInput', '# Notes');
-    assert.equal(page.element('mdPreview').innerHTML, '<p># Notes</p>');
-    assert.equal(page.element('charCount').textContent, 7);
+    page.typeInPreview('# Notes');
+    assert.equal(page.element('mdPreview').children[0].tagName, 'H1');
+    assert.equal(page.element('mdPreview').children[0].textContent, 'Notes');
+    assert.equal(page.charCount(), '7');
     assert.equal(sessionsModule.listAll(storage).length, 0, 'untitled work is not stored');
 
     page.typeTitle('Scratch pad');
@@ -51,29 +57,28 @@ test('markdown text and title are stored on the browser session', () => {
 test('a later load restores the stored markdown session', () => {
     const storage = sessionsModule.memoryStorage();
     const first = openMarkdownPage(storage);
-    first.type('mdInput', '## Remember me');
+    first.typeInPreview('## Remember me');
     first.typeTitle('Notes');
     first.hide();
 
     const reloaded = openMarkdownPage(storage, { sessionId: first.sessionId() });
-    assert.equal(reloaded.element('mdInput').value, '## Remember me');
     assert.equal(reloaded.element('mdPreview').innerHTML, '<p>## Remember me</p>');
+    assert.equal(reloaded.charCount(), String('## Remember me'.length));
     assert.equal(reloaded.titleInput().value, 'Notes');
     assert.equal(reloaded.document.title, 'Notes');
 });
 
-test('Clear editor empties the content and keeps the title', () => {
+test('Clear editor empties the preview and keeps the title', () => {
     const storage = sessionsModule.memoryStorage();
     const page = openMarkdownPage(storage);
-    page.type('mdInput', '# Keep my title');
+    page.typeInPreview('# Keep my title');
     page.typeTitle('Keep me');
 
     page.openOptions();
-    page.selectOption(1);
+    page.selectOption(4);
 
-    assert.equal(page.element('mdInput').value, '');
     assert.equal(page.element('mdPreview').innerHTML, '<p></p>');
-    assert.equal(page.element('charCount').textContent, 0);
+    assert.equal(page.charCount(), '0');
     page.hide();
     assert.equal(latestVersion(page).content, '', 'the cleared content is versioned');
     assert.equal(page.titleInput().value, 'Keep me', 'the title is kept');
@@ -82,18 +87,18 @@ test('Clear editor empties the content and keeps the title', () => {
 test('leaving the page snapshots changed markdown and skips unchanged markdown', () => {
     const storage = sessionsModule.memoryStorage();
     const page = openMarkdownPage(storage);
-    page.type('mdInput', 'first');
+    page.typeInPreview('first');
     page.typeTitle('Notes');
     assert.equal(page.storedSession().versions.length, 1);
 
     page.hide();
     assert.equal(page.storedSession().versions.length, 1, 'unchanged markdown is not snapshotted twice');
 
-    page.type('mdInput', 'second');
+    page.typeInPreview(' second');
     page.unload();
-    assert.equal(latestVersion(page).content, 'second');
+    assert.equal(latestVersion(page).content, 'first second');
 
-    page.type('mdInput', 'third');
+    page.typeInPreview('!');
     page.hide();
     assert.equal(page.storedSession().versions.length, 3, 'three snapshots are kept');
 });
@@ -102,11 +107,11 @@ test('an untitled markdown session with changes is confirmed, a titled one is no
     const page = openMarkdownPage(sessionsModule.memoryStorage());
     assert.equal(page.beforeUnloadProbe(), false, 'an untouched untitled page does not warn');
 
-    page.type('mdInput', 'draft');
+    page.typeInPreview('draft');
     assert.equal(page.beforeUnloadProbe(), true, 'an untitled session with changes warns');
 
     page.typeTitle('Notes');
-    page.type('mdInput', 'saved');
+    page.typeInPreview('saved');
     assert.equal(page.beforeUnloadProbe(), false, 'a titled session is auto-versioned instead');
 });
 
